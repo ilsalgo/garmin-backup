@@ -8,6 +8,10 @@ L'app gira solo in locale: i file restano sul tuo computer, o nella cartella che
 
 > **Avvertenza.** Progetto indipendente, non affiliato a Garmin né approvato da Garmin. Il download diretto usa un accesso **non ufficiale** (la libreria [`garminconnect`](https://github.com/cyberjunky/python-garminconnect)): può smettere di funzionare in qualsiasi momento e lo usi a tuo rischio. L'alternativa senza accesso è [importare lo zip ufficiale](#importare-lo-zip-ufficiale). "Garmin" e "Garmin Connect" sono marchi dei rispettivi proprietari.
 
+<img src="docs/backup.png" alt="Backup in corso, con avanzamento ed elenco delle attività" width="700">
+
+*Immagini in modalità demo, con dati finti.*
+
 ## Cosa fa
 
 - **Backup completo o incrementale**: la prima volta scarica tutto lo storico, poi solo le attività nuove.
@@ -49,6 +53,8 @@ Per aggiornarla: `git pull`, poi `.venv/bin/pip install -r requirements.txt`.
 
 ## Come si usa
 
+<img src="docs/opzioni.png" alt="Scelta della cartella e opzioni del backup" width="700">
+
 ### Primo backup
 
 1. In **Accedi a Garmin** inserisci email e password. Se hai la verifica in due passaggi, l'app chiede il codice.
@@ -87,6 +93,8 @@ Scegli nome e posizione, poi premi **Crea o aggiorna il file**. Con **Aggiorna d
 - Tieni i grafici in un altro file. Se il foglio contiene grafici o immagini, l'app non lo modifica, per non cancellarli.
 - Il formato è `.xlsx`, leggibile da Excel, LibreOffice e Fogli Google.
 
+<img src="docs/excel.png" alt="Nome, posizione e aggiornamento del foglio Excel" width="700">
+
 ### Google Drive su Chromebook
 
 1. Nell'app **File**, fai clic destro su **Il mio Drive** o su una sua cartella.
@@ -94,6 +102,8 @@ Scegli nome e posizione, poi premi **Crea o aggiorna il file**. Con **Aggiorna d
 3. In Garmin Backup premi **Sfoglia…**, poi **Google Drive**.
 
 Lo stesso vale per la cartella Download e i dischi esterni. Se cambi cartella, al backup successivo i file già salvati vengono copiati invece di essere riscaricati; quelli vecchi restano dove sono.
+
+<img src="docs/cartelle.png" alt="Finestra per scegliere la cartella dell'archivio" width="700">
 
 ## Dove finiscono i dati
 

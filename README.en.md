@@ -8,6 +8,10 @@ The app runs locally only: your files stay on your computer, or in whichever fol
 
 > **Disclaimer.** This is an independent project, neither affiliated with nor endorsed by Garmin. Direct downloads use **unofficial** access (the [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) library): it may stop working at any time, and you use it at your own risk. The alternative that needs no login is to [import the official zip](#importing-the-official-zip). "Garmin" and "Garmin Connect" are trademarks of their respective owners.
 
+<img src="docs/backup.png" alt="Backup in progress, with progress bar and activity list" width="700">
+
+*Screenshots taken in demo mode, with fake data.*
+
 ## Features
 
 - **Full or incremental backup**: the first run downloads your whole history, later runs only what is new.
@@ -49,6 +53,8 @@ To update: `git pull`, then `.venv/bin/pip install -r requirements.txt`.
 
 ## Usage
 
+<img src="docs/opzioni.png" alt="Archive folder and backup options" width="700">
+
 ### First backup
 
 1. Under **Accedi a Garmin** (Log in to Garmin), enter your email and password. If you use two-step verification, the app asks for the code.
@@ -87,6 +93,8 @@ Under **Foglio Excel**, choose a name and location, then press **Crea o aggiorna
 - Keep charts in another file. If the sheet contains charts or images, the app leaves it untouched so as not to delete them.
 - The format is `.xlsx`, which opens in Excel, LibreOffice and Google Sheets.
 
+<img src="docs/excel.png" alt="Excel sheet name, location and automatic update" width="700">
+
 ### Google Drive on a Chromebook
 
 1. In the **Files** app, right-click **My Drive** or one of its folders.
@@ -94,6 +102,8 @@ Under **Foglio Excel**, choose a name and location, then press **Crea o aggiorna
 3. In Garmin Backup, press **Sfoglia…** (Browse), then **Google Drive**.
 
 The same goes for the Downloads folder and external drives. If you change folder, the next backup copies the files you already have instead of downloading them again; the old ones stay where they are.
+
+<img src="docs/cartelle.png" alt="Dialog for choosing the archive folder" width="700">
 
 ## Where your data goes
 
