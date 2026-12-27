@@ -1,9 +1,9 @@
 import io
 import json
-import struct
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 import zipfile
@@ -13,15 +13,16 @@ from garminconnect import (GarminConnectAuthenticationError, GarminConnectNotFou
                            GarminConnectTooManyRequestsError)
 
 from app.archive import Archive, base_name, unpack_original
-from app.demo import DemoAuth, DemoGarmin
+from app.demo import DemoAuth, DemoGarmin, fit
 from openpyxl import load_workbook
 from openpyxl.chart import BarChart
 
-from app import browse
+from app import browse, fitprofile
 from app.excel import ExcelJob
-from app.importer import FIT_EPOCH, ImportJob, match, scan_fit
+from app.importer import ImportJob, match, scan_fit
 from app.job import Job
 from app.server import App, make_server
+from app.system import MAC, WINDOWS
 
 
 class Base(unittest.TestCase):
@@ -202,16 +203,6 @@ class Http(Base):
                 self.assertNotIn(b"segretissima", f.read_bytes())
 
 
-def fit(start, dur, dist, kind=4):
-    def msg(num, fields):
-        d = bytes([0x40, 0, 0]) + struct.pack("<HB", num, len(fields))
-        d += b"".join(bytes([f, struct.calcsize(c), {"B": 0, "I": 0x86}[c]]) for f, c, _ in fields)
-        return d + b"\0" + b"".join(struct.pack("<" + c, v) for _, c, v in fields)
-    t = start - FIT_EPOCH
-    body = msg(0, [(0, "B", kind), (4, "I", t)]) + msg(18, [(2, "I", t), (7, "I", dur * 1000), (9, "I", dist * 100)])
-    return struct.pack("<BBHI4s", 12, 16, 0, len(body), b".FIT") + body + b"\0\0"
-
-
 class Import(Base):
     T = 1700000000
 
@@ -340,6 +331,7 @@ class Folders(Base):
         j.run()
         self.assertEqual((j.saved_now, g.downloads, len(new.saved())), (20, [], 20))
 
+    @unittest.skipIf(WINDOWS or MAC, "percorsi del Chromebook")
     def test_drive_index_is_local(self):
         from app.archive import db_path
         self.assertFalse(browse.is_drive(db_path("/mnt/shared/GoogleDrive/MyDrive/x")))
@@ -362,6 +354,40 @@ class Folders(Base):
         app.job.thread.join(30)
         self.assertTrue((self.dir / "mio.xlsx").is_file())
         self.assertIn("Salvati 5 file. Creato mio.xlsx: 5", app.job.message)
+
+    def test_places_and_missing_disk(self):
+        for p in browse.places():
+            self.assertTrue(p["path"] or p["help"], p)
+        if WINDOWS:
+            self.assertEqual(browse.listing("Q:\\manca")["path"], str(Path.home()))
+
+    @unittest.skipIf(WINDOWS or MAC, "cartelle simulate con percorsi Linux")
+    def test_drive_on_mac(self):
+        drive = self.dir / "Library/CloudStorage/GoogleDrive-x@example.com/Il mio Drive"
+        drive.mkdir(parents=True)
+        with mock.patch.object(browse, "MAC", True), mock.patch.object(browse, "SHARED", []), \
+                mock.patch.object(Path, "home", return_value=self.dir):
+            found = {p["name"]: p["path"] for p in browse.places()}
+            self.assertEqual(found["Google Drive"], str(drive))
+            self.assertTrue(browse.is_drive(drive / "a"))
+            self.assertFalse(browse.is_drive(self.dir / "a"))
+
+
+class FitProfile(Base):
+    """Il programma pronto all'uso non contiene il componente di Garmin: lo scarica."""
+
+    def test_download_is_verified(self):
+        reply = mock.Mock(content=b"altro")
+        with mock.patch.object(Path, "home", return_value=self.dir), \
+                mock.patch.object(fitprofile, "_installed", return_value=None), \
+                mock.patch("requests.get", return_value=reply):
+            self.assertTrue(fitprofile.missing())
+            self.arc.store({"activityId": 1, "startTimeLocal": "2023-11-01 08:00:00"}, "fit", [("fit", fit(1700000000, 60, 10))])
+            j = ExcelJob(self.arc, self.dir / "a.xlsx")
+            j.run()
+            self.assertEqual(j.status, "error")
+            self.assertIn("non è quello atteso", j.message)
+            self.assertTrue(fitprofile.missing())
 
 
 if __name__ == "__main__":

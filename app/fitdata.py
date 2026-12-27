@@ -3,9 +3,9 @@ import math
 import struct
 from datetime import datetime, timedelta, timezone
 
-from garmin_fit_sdk import Profile
+from . import fitprofile
 
-MESSAGES, TYPES = Profile["messages"], Profile["types"]
+MESSAGES, TYPES = {}, {}  # riempiti al primo uso
 EPOCH = datetime(1989, 12, 31)
 SESSION, LAP, RECORD, FIELD_DESC, ZONES = 18, 19, 20, 206, 216
 # Ordine delle colonne tecniche nel foglio
@@ -15,6 +15,13 @@ BASE = {0: ("B", 0xFF), 1: ("b", 0x7F), 2: ("B", 0xFF), 3: ("h", 0x7FFF), 4: ("H
         5: ("i", 0x7FFFFFFF), 6: ("I", 0xFFFFFFFF), 8: ("f", None), 9: ("d", None), 10: ("B", 0),
         11: ("H", 0), 12: ("I", 0), 13: ("B", 0xFF), 14: ("q", 2**63 - 1), 15: ("Q", 2**64 - 1),
         16: ("Q", 0)}
+
+
+def load_profile():
+    if not MESSAGES:
+        profile = fitprofile.load()
+        TYPES.update(profile["types"])
+        MESSAGES.update(profile["messages"])
 
 
 def _raw(data, base, endian):
@@ -187,6 +194,7 @@ def basic_row(act, file):
 
 def fit_row(act, file, data):
     """(principali, tecniche) di un'attività."""
+    load_profile()
     msgs, counts, custom = parse(data)
     tech = technical(msgs, custom)
     main = basic_row(act, file)

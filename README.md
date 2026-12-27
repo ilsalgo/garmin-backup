@@ -25,17 +25,31 @@ L'app gira solo in locale: i file restano sul tuo computer, o nella cartella che
 
 L'interfaccia è in italiano.
 
-## Requisiti
+## Scaricare il programma pronto (beta)
 
-- Linux, oppure un Chromebook con Linux attivato. È stata provata solo su Chromebook (Debian, ARM64); Windows e macOS non sono stati provati.
-- Python 3.12 o successivo, con il modulo `venv`.
-- Un browser. La connessione serve per la prima installazione e per scaricare da Garmin.
+Dalla pagina [Releases](https://github.com/ilsalgo/garmin-backup/releases) scarica il file per il tuo sistema. Non serve installare Python.
 
-Su Debian e Ubuntu:
+| Sistema | File | Primo avvio |
+|---|---|---|
+| Windows 10/11 | `…-windows-x64.exe` | "PC protetto da Windows" → **Ulteriori informazioni** → **Esegui comunque** |
+| macOS (chip Apple) | `…-macos-apple-silicon.zip` | Estrai, prova ad aprirla, poi **Impostazioni di Sistema** → **Privacy e sicurezza** → **Apri comunque** |
+| macOS (Intel) | `…-macos-intel.zip` | Come sopra |
+| Linux (PC) | `…-linux-x64.tar.gz` | `tar xzf GarminBackup-*.tar.gz && ./GarminBackup` |
+| Linux ARM e Chromebook ARM | `…-linux-arm64.tar.gz` | Come sopra |
+
+L'avviso compare perché i programmi non hanno una firma digitale a pagamento. Si apre una finestrella e l'app compare nel browser: per riaprire la pagina premi **Apri nel browser**, per chiudere **Esci**.
+
+È una beta: i programmi vengono creati e provati in automatico su ciascun sistema, ma su Windows e macOS non sono ancora stati usati a mano.
+
+La prima volta che crei un foglio Excel serve la connessione: l'app scarica da PyPI il componente FIT di Garmin (240 KB), che per licenza non può essere incluso.
+
+## Usare il codice sorgente
+
+Su Linux o su un Chromebook con Linux attivato servono Python 3.12 o successivo, con il modulo `venv`, e un browser. Su Debian e Ubuntu:
 
     sudo apt install git python3 python3-venv
 
-## Installazione e avvio
+Poi:
 
     git clone https://github.com/ilsalgo/garmin-backup.git
     cd garmin-backup
@@ -95,13 +109,15 @@ Scegli nome e posizione, poi premi **Crea o aggiorna il file**. Con **Aggiorna d
 
 <img src="docs/excel.png" alt="Nome, posizione e aggiornamento del foglio Excel" width="700">
 
-### Google Drive su Chromebook
+### Google Drive
+
+Su Windows e macOS installa **Google Drive per computer**: la sua cartella compare in **Sfoglia…**. Su un Chromebook:
 
 1. Nell'app **File**, fai clic destro su **Il mio Drive** o su una sua cartella.
 2. Scegli **Condividi con Linux**.
 3. In Garmin Backup premi **Sfoglia…**, poi **Google Drive**.
 
-Lo stesso vale per la cartella Download e i dischi esterni. Se cambi cartella, al backup successivo i file già salvati vengono copiati invece di essere riscaricati; quelli vecchi restano dove sono.
+Sui Chromebook lo stesso vale per la cartella Download e i dischi esterni. Se cambi cartella, al backup successivo i file già salvati vengono copiati invece di essere riscaricati; quelli vecchi restano dove sono.
 
 <img src="docs/cartelle.png" alt="Finestra per scegliere la cartella dell'archivio" width="700">
 
@@ -114,6 +130,8 @@ Lo stesso vale per la cartella Download e i dischi esterni. Se cambi cartella, a
 | Indice dell'app | `.garmin-backup.db` nella stessa cartella, oppure `~/.local/share/garmin-backup` se l'archivio è su Google Drive |
 | Impostazioni | `~/.config/garmin-backup/settings.json` |
 | Accesso a Garmin | `~/.garminconnect/garmin_tokens.json` |
+
+`~` è la tua cartella personale: su Windows `C:\Users\NOME`, su macOS `/Users/NOME`.
 
 ## Privacy e sicurezza
 
@@ -140,7 +158,9 @@ Questo riduce il rischio di blocchi, ma non può escluderlo.
 | "La porta 8765 è occupata" | `./avvia.sh --port 8766` |
 | Errore su `venv` al primo avvio | Installa `python3-venv`, cancella la cartella `.venv` e riprova |
 | L'accesso smette di funzionare | Garmin può averlo cambiato: controlla se c'è una versione nuova di `garminconnect` e aggiornala in `requirements.txt` |
-| Google Drive o Download non si vedono | Condividi la cartella con Linux dall'app File |
+| Google Drive o Download non si vedono | Chromebook: condividi la cartella con Linux dall'app File. Windows e macOS: installa Google Drive per computer |
+| "File Excel non aggiornato: non posso scriverlo" | Chiudi il file in Excel e riprova |
+| Il programma pronto non si apre | Guarda `~/.local/share/garmin-backup/errori.log` e apri una segnalazione, dopo aver tolto eventuali dati personali |
 | "Garmin ha chiesto di rallentare" | Aspetta il tempo indicato, senza insistere |
 
 ## Sviluppo
@@ -156,6 +176,8 @@ Server con la libreria standard di Python, interfaccia in HTML, CSS e JavaScript
 | `app/fitdata.py` | Lettura dei file FIT |
 | `app/excel.py` | Foglio Excel |
 | `app/browse.py` | Scelta delle cartelle |
+| `app/fitprofile.py` | Componente FIT di Garmin |
+| `app/system.py`, `app/window.py` | Differenze tra sistemi, finestrella dei programmi pronti |
 | `app/demo.py` | Garmin finto per demo e test |
 | `app/web/` | Interfaccia |
 
@@ -163,8 +185,10 @@ I test non contattano Garmin. Dopo il primo avvio:
 
     .venv/bin/python -m unittest
 
+I programmi pronti si creano con `pacchetto/crea.py`. GitHub Actions li crea e li prova a ogni modifica, e li pubblica quando arriva un tag `v*` uguale alla versione in `app/__init__.py`.
+
 In modalità demo, la password `errata` simula un accesso rifiutato, `limite` un blocco temporaneo e `mfa` la verifica in due passaggi (codice `123456`).
 
 ## Licenza
 
-Codice con licenza [MIT](LICENSE). Il carattere Archivo ha licenza [SIL Open Font License](app/web/OFL-archivo.txt). Le dipendenze si installano a parte e mantengono le proprie licenze; `garmin-fit-sdk` è soggetto al FIT Protocol License Agreement di Garmin.
+Codice con licenza [MIT](LICENSE). Il carattere Archivo ha licenza [SIL Open Font License](app/web/OFL-archivo.txt). Le dipendenze mantengono le proprie licenze, elencate in `LICENZE.txt` nelle release; `garmin-fit-sdk` è soggetto al FIT Protocol License Agreement di Garmin.

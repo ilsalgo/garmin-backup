@@ -25,17 +25,31 @@ The app runs locally only: your files stay on your computer, or in whichever fol
 
 The interface is in Italian. This guide gives the Italian labels with their translation.
 
-## Requirements
+## Download the ready-made app (beta)
 
-- Linux, or a Chromebook with Linux enabled. It has only been tested on a Chromebook (Debian, ARM64); Windows and macOS are untested.
-- Python 3.12 or later, with the `venv` module.
-- A browser. You need a connection for the first setup and to download from Garmin.
+Get the file for your system from the [Releases](https://github.com/ilsalgo/garmin-backup/releases) page. You do not need Python.
 
-On Debian and Ubuntu:
+| System | File | First launch |
+|---|---|---|
+| Windows 10/11 | `…-windows-x64.exe` | "Windows protected your PC" → **More info** → **Run anyway** |
+| macOS (Apple silicon) | `…-macos-apple-silicon.zip` | Unzip, try to open it, then **System Settings** → **Privacy & Security** → **Open Anyway** |
+| macOS (Intel) | `…-macos-intel.zip` | As above |
+| Linux (PC) | `…-linux-x64.tar.gz` | `tar xzf GarminBackup-*.tar.gz && ./GarminBackup` |
+| Linux ARM and ARM Chromebooks | `…-linux-arm64.tar.gz` | As above |
+
+The warning appears because the apps do not have a paid digital signature. A small window opens and the app appears in your browser: press **Apri nel browser** (Open in browser) to reopen the page and **Esci** (Quit) to close the app.
+
+This is a beta: the apps are built and tested automatically on each system, but have not been used by hand on Windows or macOS yet.
+
+The first time you create an Excel sheet you need a connection: the app downloads Garmin's FIT component (240 KB) from PyPI, because its license does not allow bundling it.
+
+## Run from source
+
+On Linux, or a Chromebook with Linux enabled, you need Python 3.12 or later with the `venv` module, and a browser. On Debian and Ubuntu:
 
     sudo apt install git python3 python3-venv
 
-## Install and run
+Then:
 
     git clone https://github.com/ilsalgo/garmin-backup.git
     cd garmin-backup
@@ -95,13 +109,15 @@ Under **Foglio Excel**, choose a name and location, then press **Crea o aggiorna
 
 <img src="docs/excel.png" alt="Excel sheet name, location and automatic update" width="700">
 
-### Google Drive on a Chromebook
+### Google Drive
+
+On Windows and macOS, install **Google Drive for desktop**: its folder appears under **Sfoglia…** (Browse). On a Chromebook:
 
 1. In the **Files** app, right-click **My Drive** or one of its folders.
 2. Choose **Share with Linux**.
 3. In Garmin Backup, press **Sfoglia…** (Browse), then **Google Drive**.
 
-The same goes for the Downloads folder and external drives. If you change folder, the next backup copies the files you already have instead of downloading them again; the old ones stay where they are.
+On Chromebooks the same goes for the Downloads folder and external drives. If you change folder, the next backup copies the files you already have instead of downloading them again; the old ones stay where they are.
 
 <img src="docs/cartelle.png" alt="Dialog for choosing the archive folder" width="700">
 
@@ -114,6 +130,8 @@ The same goes for the Downloads folder and external drives. If you change folder
 | App index | `.garmin-backup.db` in the same folder, or `~/.local/share/garmin-backup` if the archive is on Google Drive |
 | Settings | `~/.config/garmin-backup/settings.json` |
 | Garmin login | `~/.garminconnect/garmin_tokens.json` |
+
+`~` is your home folder: `C:\Users\NAME` on Windows, `/Users/NAME` on macOS.
 
 ## Privacy and security
 
@@ -140,7 +158,9 @@ This lowers the risk of being blocked, but cannot rule it out.
 | "La porta 8765 è occupata" (port in use) | `./avvia.sh --port 8766` |
 | `venv` error on first run | Install `python3-venv`, delete the `.venv` folder and try again |
 | Login stops working | Garmin may have changed it: check for a newer version of `garminconnect` and update it in `requirements.txt` |
-| Google Drive or Downloads not showing | Share the folder with Linux from the Files app |
+| Google Drive or Downloads not showing | Chromebook: share the folder with Linux from the Files app. Windows and macOS: install Google Drive for desktop |
+| "File Excel non aggiornato: non posso scriverlo" (cannot write the Excel file) | Close the file in Excel and try again |
+| The ready-made app does not open | Check `~/.local/share/garmin-backup/errori.log` and open an issue, after removing any personal data |
 | "Garmin ha chiesto di rallentare" (Garmin asked to slow down) | Wait for the time shown, without retrying |
 
 ## Development
@@ -156,6 +176,8 @@ The server uses Python's standard library, the interface is HTML, CSS and JavaSc
 | `app/fitdata.py` | FIT file reading |
 | `app/excel.py` | Excel sheet |
 | `app/browse.py` | Folder picker |
+| `app/fitprofile.py` | Garmin's FIT component |
+| `app/system.py`, `app/window.py` | System differences, small window of the ready-made apps |
 | `app/demo.py` | Fake Garmin for the demo and tests |
 | `app/web/` | Interface |
 
@@ -163,8 +185,10 @@ The tests never contact Garmin. After the first run:
 
     .venv/bin/python -m unittest
 
+The ready-made apps are built with `pacchetto/crea.py`. GitHub Actions builds and tests them on every change, and publishes them when a `v*` tag matching the version in `app/__init__.py` is pushed.
+
 In demo mode, the password `errata` simulates a rejected login, `limite` a temporary block and `mfa` two-step verification (code `123456`).
 
 ## License
 
-The code is under the [MIT](LICENSE) license. The Archivo font is under the [SIL Open Font License](app/web/OFL-archivo.txt). Dependencies are installed separately and keep their own licenses; `garmin-fit-sdk` is subject to Garmin's FIT Protocol License Agreement.
+The code is under the [MIT](LICENSE) license. The Archivo font is under the [SIL Open Font License](app/web/OFL-archivo.txt). Dependencies keep their own licenses, listed in `LICENZE.txt` in the releases; `garmin-fit-sdk` is subject to Garmin's FIT Protocol License Agreement.

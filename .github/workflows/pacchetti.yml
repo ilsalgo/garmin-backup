@@ -1,0 +1,83 @@
+name: Test e pacchetti
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crea:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: windows, os: windows-2022 }
+          - { nome: macos-apple-silicon, os: macos-15 }
+          - { nome: macos-intel, os: macos-15-intel }
+          - { nome: linux-x64, os: ubuntu-22.04 }
+          - { nome: linux-arm64, os: ubuntu-22.04-arm }
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Schermo virtuale e Tk (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb tk
+      - name: Test
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -m unittest -v
+      - name: Crea il programma
+        run: |
+          python -m pip uninstall -q -y garmin-fit-sdk
+          python -m pip install -q -r pacchetto/requirements.txt
+          python pacchetto/crea.py
+      - name: Prova il programma
+        if: runner.os != 'Linux'
+        run: python pacchetto/prova.py
+      - name: Prova il programma (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python pacchetto/prova.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.nome }}
+          path: dist/uscita/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: crea
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: file
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(python3 -c 'import app; print(app.__version__)')"
+          mkdir uscita
+          cp file/windows/LICENZE.txt uscita/
+          find file -type f ! -name LICENZE.txt -exec cp {} uscita/ \;
+          (cd uscita && sha256sum * > SHA256SUMS.txt)
+          gh release create "$TAG" uscita/* --prerelease --title "Garmin Backup $TAG (beta)" --notes-file pacchetto/note.md

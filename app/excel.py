@@ -12,6 +12,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import fitprofile
 from .archive import atomic_write
 from .fitdata import MAIN, worker
 from .job import Job, Stopped
@@ -105,7 +106,10 @@ class Sheet:
         buf = io.BytesIO()
         self.book.save(buf)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write(self.path, buf.getvalue())
+        try:
+            atomic_write(self.path, buf.getvalue())
+        except PermissionError:
+            raise ValueError("non posso scriverlo. Se è aperto in Excel chiudilo e riprova") from None
 
 
 class ExcelJob(Job):
@@ -137,6 +141,9 @@ class ExcelJob(Job):
             jobs.append((act, rel, str(self.archive.folder / rel)))
         if not jobs:
             return "Il file Excel è già aggiornato."
+        if any(rel.endswith(".fit") for _, rel, _ in jobs) and fitprofile.missing():
+            self.current = "Scarico il componente FIT di Garmin (solo la prima volta)"
+            fitprofile.download()
         self.total, self.status = len(jobs), "downloading"
         results = []
         if len(jobs) < 40:

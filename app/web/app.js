@@ -44,7 +44,7 @@ function render() {
   $("mfa").hidden = !mfaWait;
   $("options").hidden = !connected || active;
   $("import").hidden = $("excel").hidden = $("place").hidden = active;
-  $("folder").textContent = settings.folder;
+  $("folder").textContent = settings.folder; $("fit-missing").hidden = !state.fitMissing;
   if (!filled) {
     zip = settings.zip; xFolder = settings.excelFolder;
     $("excel").elements.name.value = settings.excelName; $("excel").elements.auto.checked = settings.excelAuto;
@@ -154,7 +154,7 @@ async function browse(path) {
   pickMsg(d.error || (!pick.fileOnly && !d.writable ? "Qui non si può scrivere: entra in una sottocartella." : ""));
   $("pk-places").replaceChildren(...d.places.map((p) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
-    b.onclick = () => p.path ? browse(p.path) : pickMsg(`${p.name} non è ancora visibile: apri l'app File del Chromebook, fai clic destro su ${p.name === "Google Drive" ? "«Il mio Drive» (o su una sua cartella)" : "«" + p.name + "»"}, scegli «Condividi con Linux» e riprova.`);
+    b.onclick = () => p.path ? browse(p.path) : pickMsg(p.help);
     return b;
   }));
   const item = (text, cls, fn) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = fn; li.append(b); return li; };

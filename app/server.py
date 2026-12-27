@@ -4,23 +4,23 @@ import json
 import logging
 import os
 import secrets
-import subprocess
+import sys
 import tempfile
 import threading
 import time
 import urllib.request
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from garminconnect import (Garmin, GarminConnectAuthenticationError,
                            GarminConnectTooManyRequestsError)
 
-from . import browse
+from . import __version__, browse, fitprofile
 from .archive import GROUPS, Archive, db_path
 from .excel import ExcelJob
 from .importer import ImportJob
 from .job import FORMATS, Job
+from .system import FROZEN, MAC, WINDOWS, open_browser, open_external
 
 WEB = Path(__file__).parent / "web"
 TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css",
@@ -78,6 +78,7 @@ class App:
         self.key = secrets.token_urlsafe(24)
         self.lock = threading.Lock()
         self.api = self.job = None
+        self.fit_missing = fitprofile.missing()
         self.settings = {"folder": str(default_folder), "formats": ["fit"],
                          "pace": "prudente", "blockedUntil": 0, "folders": [], "zip": "",
                          "excelFolder": str(default_folder), "excelName": "Attività Garmin.xlsx",
@@ -116,7 +117,7 @@ class App:
     def state(self, _=None):
         return {"connected": self.api is not None, "savedLogin": self.auth.has_saved(),
                 "name": getattr(self.api, "full_name", None) or "", "settings": self.settings,
-                "now": int(time.time()), "job": self.job.snapshot() if self.job else None}
+                "fitMissing": self.fit_missing, "now": int(time.time()), "job": self.job.snapshot() if self.job else None}
 
     def _connect(self, action):
         if not self.lock.acquire(blocking=False):
@@ -190,8 +191,7 @@ class App:
     def import_zip(self, b):
         path = Path(str(b.get("path") or "").strip()).expanduser()
         if not path.is_file():
-            raise UserError(f"Non trovo il file {path}. Se è nei Download del Chromebook, "
-                            "condividi prima la cartella con Linux dall'app File.")
+            raise UserError(f"Non trovo il file {path}. Sceglilo di nuovo con «Sfoglia…».")
         with self.lock:
             self._idle()
             self.job = ImportJob(path, self._open_archive())
@@ -206,6 +206,7 @@ class App:
 
     def _run(self, job):
         job.run()
+        self.fit_missing = self.fit_missing and fitprofile.missing()
         if job.kind == "excel" or not job.saved_now or not self.settings["excelAuto"]:
             return
         with self.lock:
@@ -270,7 +271,7 @@ class App:
 
     def mkdir(self, b):
         name = str(b.get("name") or "").strip()
-        if not name or name.startswith(".") or "/" in name:
+        if not name or name.startswith(".") or any(c in name for c in '/\\:*?"<>|'):
             raise UserError("Nome della cartella non valido.")
         path = Path(str(b.get("path") or "")) / name
         try:
@@ -319,11 +320,15 @@ class App:
         if not folder.is_dir():
             raise UserError("La cartella non esiste ancora: verrà creata al primo backup.")
         try:
-            subprocess.Popen(["xdg-open", str(folder)], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+            open_external(folder)
         except OSError:
             raise UserError(f"Apri la cartella a mano: {folder}")
         return {}
+
+
+class Server(ThreadingHTTPServer):
+    # Su Windows il riuso permetterebbe a due copie dell'app di occupare la stessa porta.
+    allow_reuse_address = not WINDOWS
 
 
 def make_server(app, port):
@@ -361,7 +366,7 @@ def make_server(app, port):
                 self._send(400, {"error": str(e)})
             except Exception:
                 logging.exception("Errore interno")
-                self._send(500, {"error": "Errore interno: guarda il terminale."})
+                self._send(500, {"error": "Errore interno: i dettagli sono nel terminale o in errori.log."})
 
         def do_GET(self):
             if not self._host_ok():
@@ -394,7 +399,7 @@ def make_server(app, port):
                 return self._send(400, {"error": "richiesta non valida"})
             self._call(posts[self.path], body)
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return Server(("127.0.0.1", port), Handler)
 
 
 def main():
@@ -402,7 +407,17 @@ def main():
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--demo", action="store_true", help="dati finti, nessun contatto con Garmin")
+    p.add_argument("--no-window", action="store_true", help="solo terminale (programma pronto all'uso)")
+    p.add_argument("--self-test", metavar="FILE", help=argparse.SUPPRESS)
+    p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args()
+    if a.self_test:
+        from .selftest import run
+        sys.exit(run(a.self_test))
+    if FROZEN:  # senza terminale gli errori finirebbero persi
+        log = Path.home() / ".local/share/garmin-backup/errori.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(filename=log, encoding="utf-8", format="%(asctime)s %(message)s")
     if a.demo:
         from .demo import DemoAuth
         tmp = Path(tempfile.mkdtemp(prefix="garmin-demo-"))
@@ -411,25 +426,51 @@ def main():
     else:
         app = App(GarminAuth(), Path.home() / ".config/garmin-backup/settings.json",
                   Path.home() / "Garmin Backup")
-    url = f"http://localhost:{a.port}/"
-    try:
-        server = make_server(app, a.port)
-    except OSError:
+    server = None
+    for port in range(a.port, a.port + (10 if FROZEN else 1)):
+        url = f"http://{'127.0.0.1' if WINDOWS or MAC else 'localhost'}:{port}/"
         try:
-            with urllib.request.urlopen(url + "api/state", timeout=3) as r:
-                json.load(r)["savedLogin"]
-        except Exception:
-            raise SystemExit(f"La porta {a.port} è occupata: prova con --port 8766")
-        print(f"L'app è già aperta: {url}")
-        webbrowser.open(url)
-        return
-    print(f"Garmin Backup{' (DEMO)' if a.demo else ''}: {url}\nPer chiudere: Ctrl+C", flush=True)
+            server = make_server(app, port)
+            break
+        except OSError:
+            if _already_open(url):
+                print(f"L'app è già aperta: {url}")
+                if not a.no_browser:
+                    open_browser(url)
+                return
+    if not server:
+        raise SystemExit(f"La porta {a.port} è occupata: prova con --port {a.port + 1}")
+    print(f"Garmin Backup{' (DEMO)' if a.demo else ''}: {url}", flush=True)
     if not a.no_browser:
-        threading.Timer(0.5, webbrowser.open, [url]).start()
+        threading.Timer(0.5, open_browser, [url]).start()
+    root = _window(url, app, a.demo) if FROZEN and not a.no_window else None
     try:
-        server.serve_forever()
+        if root:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            root.mainloop()
+        else:
+            print("Per chiudere: Ctrl+C", flush=True)
+            server.serve_forever()
     except KeyboardInterrupt:
-        if app.job and app.job.active:
-            app.job.stop()
-            app.job.thread.join(10)
-        print("\nChiuso.")
+        pass
+    if app.job and app.job.active:
+        app.job.stop()
+        app.job.thread.join(10)
+    print("\nChiuso.")
+
+
+def _already_open(url):
+    try:
+        with urllib.request.urlopen(url + "api/state", timeout=3) as r:
+            return "savedLogin" in json.load(r)
+    except Exception:
+        return False
+
+
+def _window(url, app, demo):
+    try:
+        from .window import build
+        return build(url, lambda: bool(app.job and app.job.active), demo)
+    except Exception as e:  # senza schermo grafico resta l'uso da terminale
+        logging.warning("Finestra non disponibile: %s", e)
+        return None

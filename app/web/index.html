@@ -123,6 +123,7 @@
   <form id="excel">
     <h2>Foglio Excel</h2>
     <p class="hint">Una riga per attività, con tutti i dati riassuntivi dei file FIT. Se il file esiste già, le attività nuove si aggiungono in fondo e le righe presenti non vengono toccate.</p>
+    <p class="hint" id="fit-missing" hidden>La prima volta l'app scarica da PyPI il componente FIT di Garmin (240 KB), soggetto alla <a href="https://github.com/garmin/fit-python-sdk/blob/main/LICENSE.txt" target="_blank" rel="noreferrer">licenza di Garmin</a>.</p>
     <label>Nome del file (.xlsx) <input name="name" required spellcheck="false"></label>
     <div>Posizione
       <div class="pick">
