@@ -1,0 +1,160 @@
+# Garmin Backup
+
+**Italiano** · [English](README.en.md)
+
+Salva sul tuo computer tutte le attività di Garmin Connect, con un'interfaccia semplice che si apre nel browser. Raccoglie anche i dati riassuntivi in un foglio Excel, una riga per attività.
+
+L'app gira solo in locale: i file restano sul tuo computer, o nella cartella che scegli tu.
+
+> **Avvertenza.** Progetto indipendente, non affiliato a Garmin né approvato da Garmin. Il download diretto usa un accesso **non ufficiale** (la libreria [`garminconnect`](https://github.com/cyberjunky/python-garminconnect)): può smettere di funzionare in qualsiasi momento e lo usi a tuo rischio. L'alternativa senza accesso è [importare lo zip ufficiale](#importare-lo-zip-ufficiale). "Garmin" e "Garmin Connect" sono marchi dei rispettivi proprietari.
+
+## Cosa fa
+
+- **Backup completo o incrementale**: la prima volta scarica tutto lo storico, poi solo le attività nuove.
+- **Tre formati**: FIT originale (consigliato), GPX e TCX.
+- **Filtri** per date e sport.
+- **Importa lo zip ufficiale** dei dati Garmin, senza rete e senza accesso.
+- **Foglio Excel** con i dati riassuntivi, aggiornabile da solo dopo ogni backup.
+- **Pausa, arresto e ripresa**: un backup interrotto riparte da dove era arrivato.
+- **Scelta delle cartelle** navigando nel computer, compreso Google Drive sui Chromebook.
+- **Modalità demo** con dati finti, per provarla senza un account.
+
+L'interfaccia è in italiano.
+
+## Requisiti
+
+- Linux, oppure un Chromebook con Linux attivato. È stata provata solo su Chromebook (Debian, ARM64); Windows e macOS non sono stati provati.
+- Python 3.12 o successivo, con il modulo `venv`.
+- Un browser. La connessione serve per la prima installazione e per scaricare da Garmin.
+
+Su Debian e Ubuntu:
+
+    sudo apt install git python3 python3-venv
+
+## Installazione e avvio
+
+    git clone https://github.com/ilsalgo/garmin-backup.git
+    cd garmin-backup
+    ./avvia.sh
+
+Al primo avvio lo script crea un ambiente Python nella cartella `.venv` e installa le dipendenze. Poi apre <http://localhost:8765>. Per chiudere l'app premi `Ctrl+C` nel terminale.
+
+| Opzione | Effetto |
+|---|---|
+| `--demo` | Dati finti, nessun contatto con Garmin. Va bene qualsiasi email e password |
+| `--port 8766` | Usa un'altra porta |
+| `--no-browser` | Non apre il browser da solo |
+
+Per aggiornarla: `git pull`, poi `.venv/bin/pip install -r requirements.txt`.
+
+## Come si usa
+
+### Primo backup
+
+1. In **Accedi a Garmin** inserisci email e password. Se hai la verifica in due passaggi, l'app chiede il codice.
+2. In **Cartella dell'archivio** premi **Sfoglia…** e scegli dove salvare.
+3. In **Nuovo backup** lascia **Solo le attività nuove** e **FIT originale**, poi premi **Avvia backup**.
+
+Con molte attività il primo backup richiede tempo, perché l'app aspetta tra un download e l'altro: a velocità prudente, 1.000 attività richiedono almeno 67 minuti. Puoi metterlo in pausa o fermarlo.
+
+| Cosa scaricare | Quando usarlo |
+|---|---|
+| Solo le attività nuove | Uso normale |
+| Ricontrolla tutto | Per recuperare anche file cancellati o spostati |
+| Scegli date e sport | Per scaricare solo una parte |
+
+Le attività inserite a mano non hanno un file originale: l'app ne salva i dati in JSON.
+
+### Importare lo zip ufficiale
+
+È il modo più prudente per recuperare un lungo storico.
+
+1. Richiedi l'esportazione dalla pagina di [gestione dei dati Garmin](https://www.garmin.com/account/datamanagement/exportdata/). Garmin invia un'email quando è pronta.
+2. Scarica lo zip senza estrarlo.
+3. In **Importa lo zip di Garmin** premi **Sfoglia…**, sceglilo e premi **Importa**.
+
+Lo zip non viene modificato. Contiene anche dati che l'app non importa, come sonno e battito giornaliero: conservalo.
+
+### Foglio Excel
+
+Scegli nome e posizione, poi premi **Crea o aggiorna il file**. Con **Aggiorna da solo** le nuove attività si aggiungono dopo ogni backup o importazione.
+
+- Prima ci sono le colonne principali in italiano, poi gli altri campi riassuntivi con il nome ufficiale FIT (`session.`, `time_in_zone.`, `ciq.` per le app Connect IQ…).
+- Non contiene le registrazioni secondo per secondo: quelle restano nei file FIT.
+- Le attività senza file FIT hanno solo le colonne di base.
+- Le attività nuove si aggiungono in fondo. Le tue modifiche e le colonne che aggiungi restano.
+- Non rinominare il foglio `Attività` né la colonna `ID attività`: servono all'app per riconoscere le righe.
+- Tieni i grafici in un altro file. Se il foglio contiene grafici o immagini, l'app non lo modifica, per non cancellarli.
+- Il formato è `.xlsx`, leggibile da Excel, LibreOffice e Fogli Google.
+
+### Google Drive su Chromebook
+
+1. Nell'app **File**, fai clic destro su **Il mio Drive** o su una sua cartella.
+2. Scegli **Condividi con Linux**.
+3. In Garmin Backup premi **Sfoglia…**, poi **Google Drive**.
+
+Lo stesso vale per la cartella Download e i dischi esterni. Se cambi cartella, al backup successivo i file già salvati vengono copiati invece di essere riscaricati; quelli vecchi restano dove sono.
+
+## Dove finiscono i dati
+
+| Cosa | Dove |
+|---|---|
+| Attività | `~/Garmin Backup/ANNO/2026-12-20_0815_corsa_10.2km.fit` (cartella modificabile) |
+| Elenco delle attività | `indice.csv` nella cartella dell'archivio |
+| Indice dell'app | `.garmin-backup.db` nella stessa cartella, oppure `~/.local/share/garmin-backup` se l'archivio è su Google Drive |
+| Impostazioni | `~/.config/garmin-backup/settings.json` |
+| Accesso a Garmin | `~/.garminconnect/garmin_tokens.json` |
+
+## Privacy e sicurezza
+
+- La password va solo a Garmin e non viene salvata.
+- `garmin_tokens.json` permette di entrare nel tuo account: **vale come una password, non condividerlo**. Per rimuovere l'accesso salvato, cancellalo.
+- L'app risponde solo da questo computer (`127.0.0.1`) e non invia statistiche a nessuno.
+- I file delle attività e il foglio Excel possono contenere posizione di partenza, che spesso è casa tua, frequenza cardiaca, peso ed età. Controllali prima di condividerli.
+
+## Limiti verso Garmin
+
+Per non sovraccaricare i server di Garmin, l'app:
+
+- aspetta 4 secondi tra i download (2 a velocità normale);
+- si ferma se Garmin risponde "troppe richieste" e non riprova per un'ora;
+- si ferma dopo 5 errori di fila;
+- non ripete da sola un accesso rifiutato.
+
+Questo riduce il rischio di blocchi, ma non può escluderlo.
+
+## Problemi comuni
+
+| Problema | Soluzione |
+|---|---|
+| "La porta 8765 è occupata" | `./avvia.sh --port 8766` |
+| Errore su `venv` al primo avvio | Installa `python3-venv`, cancella la cartella `.venv` e riprova |
+| L'accesso smette di funzionare | Garmin può averlo cambiato: controlla se c'è una versione nuova di `garminconnect` e aggiornala in `requirements.txt` |
+| Google Drive o Download non si vedono | Condividi la cartella con Linux dall'app File |
+| "Garmin ha chiesto di rallentare" | Aspetta il tempo indicato, senza insistere |
+
+## Sviluppo
+
+Server con la libreria standard di Python, interfaccia in HTML, CSS e JavaScript senza framework, indice SQLite.
+
+| File | Compito |
+|---|---|
+| `app/server.py` | Server locale, impostazioni, accesso |
+| `app/job.py` | Backup da Garmin Connect |
+| `app/importer.py` | Importazione dello zip |
+| `app/archive.py` | Nomi dei file, salvataggio, indice |
+| `app/fitdata.py` | Lettura dei file FIT |
+| `app/excel.py` | Foglio Excel |
+| `app/browse.py` | Scelta delle cartelle |
+| `app/demo.py` | Garmin finto per demo e test |
+| `app/web/` | Interfaccia |
+
+I test non contattano Garmin. Dopo il primo avvio:
+
+    .venv/bin/python -m unittest
+
+In modalità demo, la password `errata` simula un accesso rifiutato, `limite` un blocco temporaneo e `mfa` la verifica in due passaggi (codice `123456`).
+
+## Licenza
+
+Codice con licenza [MIT](LICENSE). Il carattere Archivo ha licenza [SIL Open Font License](app/web/OFL-archivo.txt). Le dipendenze si installano a parte e mantengono le proprie licenze; `garmin-fit-sdk` è soggetto al FIT Protocol License Agreement di Garmin.

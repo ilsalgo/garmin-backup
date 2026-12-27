@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-key" content="__KEY__">
+<title>Garmin Backup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="inner">
+    <h1>Garmin Backup</h1>
+    <p id="who">Non collegato</p>
+    <dl id="totals" hidden>
+      <div><dd id="t-n"></dd><dt>attività</dt></div>
+      <div><dd id="t-km"></dd><dt>chilometri</dt></div>
+      <div><dd id="t-h"></dd><dt>ore</dt></div>
+    </dl>
+  </div>
+</header>
+<main>
+  <p id="notice" role="alert" hidden></p>
+
+  <section id="progress" hidden aria-live="polite">
+    <h2 id="p-title"></h2>
+    <progress id="bar"></progress>
+    <p id="p-count"></p>
+    <p id="p-current" class="hint"></p>
+    <div class="row" id="p-buttons">
+      <button id="pause">Pausa</button>
+      <button id="stop">Ferma</button>
+    </div>
+    <details id="p-errors" hidden><summary></summary><ul></ul></details>
+  </section>
+
+  <section id="access">
+    <h2>Accedi a Garmin</h2>
+    <div id="saved" hidden>
+      <p>Su questo computer c'è già un accesso salvato. Usarlo evita un nuovo login.</p>
+      <button id="use-saved" class="primary">Usa l'accesso salvato</button>
+      <button id="other" class="link">Accedi con email e password</button>
+    </div>
+    <form id="login" hidden>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">Accedi</button>
+      <p class="hint">La password va solo a Garmin e non viene salvata. Resta su questo computer un codice di accesso, così non dovrai ripetere il login ogni volta.</p>
+    </form>
+    <form id="mfa" hidden>
+      <label>Codice di verifica <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button class="primary">Conferma</button>
+      <p class="hint">Garmin te lo ha inviato via email o SMS.</p>
+    </form>
+  </section>
+
+  <section id="place">
+    <h2>Cartella dell'archivio</h2>
+    <div class="pick">
+      <output id="folder"></output>
+      <button id="pick-folder">Sfoglia…</button>
+    </div>
+    <p class="hint">Backup e zip vengono salvati qui. Può essere anche una cartella di Google Drive. Se la cambi, i file già salvati vengono copiati al prossimo backup, senza riscaricarli.</p>
+  </section>
+
+  <form id="options" hidden>
+    <h2>Nuovo backup</h2>
+    <fieldset>
+      <legend>Cosa scaricare</legend>
+      <label class="choice"><input type="radio" name="mode" value="new" checked>
+        <span><b>Solo le attività nuove</b><small>La prima volta scarica tutto lo storico, poi solo ciò che manca.</small></span></label>
+      <label class="choice"><input type="radio" name="mode" value="all">
+        <span><b>Ricontrolla tutto</b><small>Scorre l'intero storico e recupera anche i file che hai cancellato o spostato.</small></span></label>
+      <label class="choice"><input type="radio" name="mode" value="filter">
+        <span><b>Scegli date e sport</b><small>Scarica solo una parte delle attività.</small></span></label>
+      <div id="filters" hidden>
+        <div class="row">
+          <label>Dal <input type="date" name="from"></label>
+          <label>Al <input type="date" name="to"></label>
+        </div>
+        <div class="chips" role="group" aria-label="Sport">
+          <label><input type="checkbox" name="groups" value="corsa"> <i class="dot g-corsa"></i>Corsa</label>
+          <label><input type="checkbox" name="groups" value="bici"> <i class="dot g-bici"></i>Bici</label>
+          <label><input type="checkbox" name="groups" value="nuoto"> <i class="dot g-nuoto"></i>Nuoto</label>
+          <label><input type="checkbox" name="groups" value="camminata"> <i class="dot g-camminata"></i>Camminata</label>
+          <label><input type="checkbox" name="groups" value="palestra"> <i class="dot g-palestra"></i>Palestra</label>
+          <label><input type="checkbox" name="groups" value="altro"> <i class="dot g-altro"></i>Altro</label>
+        </div>
+        <small>Nessuno sport selezionato = tutti.</small>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Formato</legend>
+      <label class="choice"><input type="checkbox" name="formats" value="fit">
+        <span><b>FIT originale (consigliato)</b><small>Il file registrato dall'orologio, con tutti i dati. Si può ricaricare su Garmin o Strava.</small></span></label>
+      <label class="choice"><input type="checkbox" name="formats" value="gpx">
+        <span><b>GPX</b><small>Il percorso, leggibile da quasi tutte le app di mappe.</small></span></label>
+      <label class="choice"><input type="checkbox" name="formats" value="tcx">
+        <span><b>TCX</b><small>Percorso, giri e frequenza cardiaca, per programmi meno recenti.</small></span></label>
+      <small>Ogni formato in più aggiunge un download per attività.</small>
+    </fieldset>
+    <fieldset>
+      <legend>Velocità</legend>
+      <label><span class="sr">Velocità</span>
+        <select name="pace">
+          <option value="prudente">Prudente: 4 secondi tra i download (consigliata)</option>
+          <option value="normale">Normale: 2 secondi tra i download</option>
+        </select></label>
+    </fieldset>
+    <button class="primary">Avvia backup</button>
+  </form>
+
+  <form id="import">
+    <h2>Importa lo zip di Garmin</h2>
+    <p class="hint">Se hai richiesto l'esportazione ufficiale dei tuoi dati, recupera da lì lo storico senza scaricare nulla. Lo zip non viene modificato.</p>
+    <div class="pick">
+      <output id="zip"></output>
+      <button type="button" id="pick-zip">Sfoglia…</button>
+    </div>
+    <button class="primary">Importa</button>
+  </form>
+
+  <form id="excel">
+    <h2>Foglio Excel</h2>
+    <p class="hint">Una riga per attività, con tutti i dati riassuntivi dei file FIT. Se il file esiste già, le attività nuove si aggiungono in fondo e le righe presenti non vengono toccate.</p>
+    <label>Nome del file (.xlsx) <input name="name" required spellcheck="false"></label>
+    <div>Posizione
+      <div class="pick">
+        <output id="x-folder"></output>
+        <button type="button" id="pick-excel">Sfoglia…</button>
+      </div>
+    </div>
+    <label class="choice"><input type="checkbox" name="auto">
+      <span><b>Aggiorna da solo</b><small>Aggiunge le nuove attività dopo ogni backup o importazione.</small></span></label>
+    <button class="primary">Crea o aggiorna il file</button>
+  </form>
+
+  <section id="archive">
+    <div class="head">
+      <h2>Archivio <span id="a-count"></span></h2>
+      <button id="open-folder">Apri cartella</button>
+    </div>
+    <input id="search" type="search" placeholder="Cerca per nome, sport o data" aria-label="Cerca nell'archivio" hidden>
+    <p id="a-empty">Ancora nessuna attività salvata.</p>
+    <div class="scroll"><table id="a-table" hidden>
+      <thead><tr><th>Data</th><th>Sport</th><th>Nome</th><th class="n">Km</th><th class="n">Durata</th><th>File</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <button id="more" class="link" hidden>Mostra altre</button>
+  </section>
+</main>
+<dialog id="picker" aria-labelledby="pk-title">
+  <h2 id="pk-title"></h2>
+  <div id="pk-places" class="row"></div>
+  <div class="pick"><button id="pk-up" type="button">↑ Su</button><output id="pk-path"></output></div>
+  <p id="pk-msg" role="alert" hidden></p>
+  <ul id="pk-list"></ul>
+  <form id="pk-new" class="pick"><input name="name" placeholder="Nome nuova cartella" aria-label="Nome nuova cartella" required><button>Crea cartella</button></form>
+  <div class="row end"><button id="pk-cancel" type="button">Annulla</button><button id="pk-ok" type="button" class="primary">Scegli questa cartella</button></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
